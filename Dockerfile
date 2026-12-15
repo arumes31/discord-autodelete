@@ -1,4 +1,4 @@
-FROM python:3.14.8-slim@sha256:a2b82f3c48559aa0a8446d9af49826b6e2b2016f4cd2afabfe6013ec53729170
+FROM python:3.15.3-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -11,13 +11,14 @@ RUN apt-get update \
         apt=3.0.4 \
         gzip=1.13-1+deb13u1 \
         libapt-pkg7.0=3.0.4 \
-        libc-bin=2.41-12+deb13u4 \
-        libc6=2.41-12+deb13u4 \
+        libc-bin=2.41-12+deb13u6 \
+        libc6=2.41-12+deb13u6 \
         libpcre2-8-0=10.46-1~deb13u3 \
         libsqlite3-0=3.46.1-7+deb13u2 \
-        libssl3t64=3.5.7-1~deb13u3 \
-        openssl=3.5.7-1~deb13u3 \
-        openssl-provider-legacy=3.5.7-1~deb13u3 \
+        libssl3t64=3.5.10-1~deb13u1 \
+        libzstd1=1.5.7+dfsg-1+deb13u1 \
+        openssl=3.5.10-1~deb13u1 \
+        openssl-provider-legacy=3.5.10-1~deb13u1 \
         perl-base=5.40.1-6+deb13u1 \
         zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1 \
     && rm -rf /var/lib/apt/lists/*
