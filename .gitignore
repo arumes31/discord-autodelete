@@ -43,3 +43,6 @@ htmlcov/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# graphify knowledge graph output
+graphify-out/
