@@ -1,6 +1,6 @@
 # Discord Autodelete Bot
 
-This is a simple Discord bot designed to automatically delete messages older than 7 days from all text channels in the Discord servers it is a part of. This helps in maintaining server hygiene and managing message clutter.
+This is a simple Discord bot designed to automatically delete messages older than 7 days only from explicitly allowlisted text channels in explicitly allowlisted Discord servers. This helps in maintaining server hygiene and managing message clutter.
 
 ## Features
 
@@ -51,6 +51,8 @@ $env:DISCORD_TOKEN="YOUR_BOT_TOKEN_HERE"
 
 Replace `YOUR_BOT_TOKEN_HERE` with your actual bot token.
 
+Set both `DISCORD_ALLOWED_GUILD_IDS` and `DISCORD_ALLOWED_CHANNEL_IDS` to comma-separated numeric Discord IDs. A channel can be cleaned only when **both** its server ID and its channel ID are listed. Use Discord Developer Mode to copy the server and channel IDs. There is no wildcard and no default deletion scope; if either list is empty or invalid, the bot exits before connecting. Existing installations must set both lists before upgrading and restarting.
+
 Additionally, you can optionally configure `LOG_LEVEL` to control logging verbosity (e.g. `DEBUG`, `INFO`, `WARNING`, `ERROR`; default: `INFO`):
 ```bash
 export LOG_LEVEL="INFO"
@@ -75,9 +77,11 @@ only in the channels that should be cleaned up:
 
 Ensure you have Docker and Docker Compose installed.
 
-1.  Create a `.env` file in the project root with your Discord token:
+1.  Create a `.env` file in the project root with your token and the two allowlists (replace the example IDs):
     ```
       DISCORD_TOKEN=YOUR_BOT_TOKEN_HERE
+      DISCORD_ALLOWED_GUILD_IDS=123456789012345678
+      DISCORD_ALLOWED_CHANNEL_IDS=223456789012345678,223456789012345679
     ```
 2.  Run the bot using Docker Compose:
     ```bash
@@ -96,6 +100,8 @@ services:
   discord_bot_worker1:
     environment:
       DISCORD_TOKEN_FILE: /run/secrets/discord_token
+      DISCORD_ALLOWED_GUILD_IDS: ${DISCORD_ALLOWED_GUILD_IDS:?set the allowed Discord guild IDs}
+      DISCORD_ALLOWED_CHANNEL_IDS: ${DISCORD_ALLOWED_CHANNEL_IDS:?set the allowed Discord channel IDs}
     secrets:
       - discord_token
 

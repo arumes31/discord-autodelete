@@ -7,6 +7,8 @@ import datetime as dt
 import logging
 import os
 import random
+import re
+from dataclasses import dataclass
 from pathlib import Path
 
 import discord
@@ -14,6 +16,41 @@ from discord.ext import tasks
 
 LOG = logging.getLogger("discord-autodelete")
 RETENTION_DAYS = 7
+MAX_SNOWFLAKE = (1 << 64) - 1
+GUILD_IDS_ENV = "DISCORD_ALLOWED_GUILD_IDS"
+CHANNEL_IDS_ENV = "DISCORD_ALLOWED_CHANNEL_IDS"
+
+
+@dataclass(frozen=True)
+class DeletionScope:
+    guild_ids: frozenset[int]
+    channel_ids: frozenset[int]
+
+    def includes(self, channel: discord.TextChannel) -> bool:
+        return channel.guild.id in self.guild_ids and channel.id in self.channel_ids
+
+
+deletion_scope: DeletionScope | None = None
+
+
+def parse_snowflakes(environment_name: str) -> frozenset[int]:
+    """Accept only a nonempty comma-separated list of valid unsigned IDs."""
+    raw = os.getenv(environment_name, "")
+    values = raw.split(",")
+    ids = set()
+    for value in values:
+        value = value.strip()
+        if not re.fullmatch(r"[1-9][0-9]{0,19}", value):
+            raise SystemExit(f"{environment_name} must contain comma-separated positive Discord IDs")
+        identifier = int(value)
+        if identifier > MAX_SNOWFLAKE:
+            raise SystemExit(f"{environment_name} contains an out-of-range Discord ID")
+        ids.add(identifier)
+    return frozenset(ids)
+
+
+def load_deletion_scope() -> DeletionScope:
+    return DeletionScope(parse_snowflakes(GUILD_IDS_ENV), parse_snowflakes(CHANNEL_IDS_ENV))
 
 intents = discord.Intents.default()
 # A plain client is enough: the bot exposes no commands, so no prefix parser is registered.
@@ -28,6 +65,10 @@ def utcnow() -> dt.datetime:
 
 async def delete_old_messages_in_channel(channel: discord.TextChannel) -> int:
     """Delete non-bot messages older than the retention period from one channel."""
+
+    # Enforce the scope at the destructive operation, not just during discovery.
+    if deletion_scope is None or not deletion_scope.includes(channel):
+        return 0
 
     deleted = 0
     cutoff = utcnow() - dt.timedelta(days=RETENTION_DAYS)
@@ -58,6 +99,8 @@ async def delete_old_messages_in_channel(channel: discord.TextChannel) -> int:
 async def delete_old_messages() -> None:
     """Process text channels in randomized order to avoid persistent starvation."""
 
+    if deletion_scope is None:
+        return
     channels = list(bot.get_all_channels())
     random.SystemRandom().shuffle(channels)
     for channel in channels:
@@ -73,7 +116,7 @@ async def before_delete_loop() -> None:
 @bot.event
 async def on_ready() -> None:
     LOG.info("bot connected", extra={"bot_user_id": getattr(bot.user, "id", None)})
-    if not delete_old_messages.is_running():
+    if deletion_scope is not None and not delete_old_messages.is_running():
         delete_old_messages.start()
 
 
@@ -97,11 +140,15 @@ def load_token() -> str:
 
 
 def main() -> None:
+    global deletion_scope
+
     logging.basicConfig(
         level=os.getenv("LOG_LEVEL", "INFO").upper(),
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
-    bot.run(load_token(), log_handler=None)
+    token = load_token()
+    deletion_scope = load_deletion_scope()
+    bot.run(token, log_handler=None)
 
 
 if __name__ == "__main__":
