@@ -7,7 +7,7 @@
 
 # Discord Autodelete Bot
 
-**Delete non-bot messages older than seven days in the Discord channels you opt in to.** The bot can clean channels only where its required Discord permissions are granted. Start with the [published GHCR image](#quick-start-published-ghcr-image).
+**Delete non-bot messages older than seven days only in the Discord channels you explicitly allowlist.** The bot can clean channels only where its required Discord permissions are granted. Start with the [published GHCR image](#quick-start-published-ghcr-image).
 
 ## Features
 
@@ -57,6 +57,8 @@ $env:DISCORD_TOKEN="YOUR_BOT_TOKEN_HERE"
 
 Replace `YOUR_BOT_TOKEN_HERE` with your actual bot token.
 
+Set both `DISCORD_ALLOWED_GUILD_IDS` and `DISCORD_ALLOWED_CHANNEL_IDS` to comma-separated numeric Discord IDs. A channel can be cleaned only when **both** its server ID and its channel ID are listed. Use Discord Developer Mode to copy the server and channel IDs. There is no wildcard and no default deletion scope; if either list is empty or invalid, the bot exits before connecting. Existing installations must set both lists before upgrading and restarting.
+
 Additionally, you can optionally configure `LOG_LEVEL` to control logging verbosity (e.g. `DEBUG`, `INFO`, `WARNING`, `ERROR`; default: `INFO`):
 ```bash
 export LOG_LEVEL="INFO"
@@ -81,7 +83,7 @@ only in the channels that should be cleaned up:
 
 Use a test server or a single disposable channel first. As soon as this bot starts, it can delete qualifying messages in any channel where it has **Manage Messages**. Do not grant the permission server-wide for a test.
 
-Save this as `docker-compose.yaml` and use an ignored local token file readable by container UID `10001`. Keep it outside version control and grant only the needed read permission.
+Save this as `docker-compose.yaml` and use an ignored local token file readable by container UID `10001`. Keep it outside version control and grant only the needed read permission. Set `DISCORD_ALLOWED_GUILD_IDS` and `DISCORD_ALLOWED_CHANNEL_IDS` (see [Configuration](#3-configuration)); the bot exits before connecting if either is missing.
 
 ```yaml
 services:
@@ -89,6 +91,8 @@ services:
     image: ghcr.io/arumes31/discord-autodelete:latest
     environment:
       DISCORD_TOKEN_FILE: /run/secrets/discord_token
+      DISCORD_ALLOWED_GUILD_IDS: ${DISCORD_ALLOWED_GUILD_IDS:?set the allowed Discord guild IDs}
+      DISCORD_ALLOWED_CHANNEL_IDS: ${DISCORD_ALLOWED_CHANNEL_IDS:?set the allowed Discord channel IDs}
     secrets:
       - discord_token
     read_only: true
@@ -122,6 +126,8 @@ docker run -d --name discord-autodelete --restart unless-stopped \
   --security-opt no-new-privileges:true \
   --mount "type=bind,src=$PWD/secrets/discord_token,dst=/run/secrets/discord_token,readonly" \
   -e DISCORD_TOKEN_FILE=/run/secrets/discord_token \
+  -e DISCORD_ALLOWED_GUILD_IDS=YOUR_SERVER_ID \
+  -e DISCORD_ALLOWED_CHANNEL_IDS=YOUR_CHANNEL_ID \
   ghcr.io/arumes31/discord-autodelete:latest
 ```
 
