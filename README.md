@@ -1,6 +1,13 @@
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
+    <img src=".github/assets/banner-light.svg" alt="Discord Autodelete — Remove expired Discord messages from selected channels." width="100%">
+  </picture>
+</div>
+
 # Discord Autodelete Bot
 
-This is a simple Discord bot designed to automatically delete messages older than 7 days only from explicitly allowlisted text channels in explicitly allowlisted Discord servers. This helps in maintaining server hygiene and managing message clutter.
+**Delete non-bot messages older than seven days only in the Discord channels you explicitly allowlist.** The bot can clean channels only where its required Discord permissions are granted. Start with the [published GHCR image](#quick-start-published-ghcr-image).
 
 ## Features
 
@@ -10,9 +17,8 @@ This is a simple Discord bot designed to automatically delete messages older tha
 
 ## Prerequisites
 
--   Python 3.14+
--   `discord.py` 2.x
--   A Discord Bot Token
+- Docker and Compose v2 for the published image, or Python 3.14+ and `discord.py` 2.x for local execution.
+- A Discord bot token and channel-scoped permissions.
 
 ## Setup
 
@@ -21,9 +27,9 @@ This is a simple Discord bot designed to automatically delete messages older tha
 Follow the official Discord guide to create a bot application and obtain your bot token:
 [Discord Bot Documentation](https://discord.com/developers/docs/intro)
 
-### 2. Installation
+### 2. Local source checkout (optional)
 
-Clone this repository:
+Clone this repository only for the local-build or manual path:
 
 ```bash
 git clone https://github.com/arumes31/discord-autodelete.git
@@ -41,7 +47,7 @@ export DISCORD_TOKEN="YOUR_BOT_TOKEN_HERE"
 
 **Windows (Command Prompt):**
 ```bash
-set DISCORD_TOKEN="YOUR_BOT_TOKEN_HERE"
+set "DISCORD_TOKEN=YOUR_BOT_TOKEN_HERE"
 ```
 
 **Windows (PowerShell):**
@@ -73,44 +79,61 @@ only in the channels that should be cleaned up:
 
 ## Running the Bot
 
-### Using Docker Compose (Recommended)
+### Quick start: published GHCR image
 
-Ensure you have Docker and Docker Compose installed.
+Use a test server or a single disposable channel first. As soon as this bot starts, it can delete qualifying messages in any channel where it has **Manage Messages**. Do not grant the permission server-wide for a test.
 
-1.  Create a `.env` file in the project root with your token and the two allowlists (replace the example IDs):
-    ```
-      DISCORD_TOKEN=YOUR_BOT_TOKEN_HERE
-      DISCORD_ALLOWED_GUILD_IDS=YOUR_SERVER_ID
-      DISCORD_ALLOWED_CHANNEL_IDS=YOUR_FIRST_CHANNEL_ID,YOUR_SECOND_CHANNEL_ID
-    ```
-2.  Run the bot using Docker Compose:
-    ```bash
-    docker-compose up --build -d
-    ```
-    This will build the Docker image and start the bot in detached mode.
-
-#### Using a Docker secret instead of an environment variable
-
-Environment variables are visible to anyone who can run `docker inspect` on the host. To pass
-the token as a file instead, store it in `./secrets/discord_token` (ignored by git) and replace
-the `environment` block in `docker-compose.yaml` with:
+Save this as `docker-compose.yaml` and use an ignored local token file readable by container UID `10001`. Keep it outside version control and grant only the needed read permission. Set `DISCORD_ALLOWED_GUILD_IDS` and `DISCORD_ALLOWED_CHANNEL_IDS` (see [Configuration](#3-configuration)); the bot exits before connecting if either is missing.
 
 ```yaml
 services:
   discord_bot_worker1:
+    image: ghcr.io/arumes31/discord-autodelete:latest
     environment:
       DISCORD_TOKEN_FILE: /run/secrets/discord_token
       DISCORD_ALLOWED_GUILD_IDS: ${DISCORD_ALLOWED_GUILD_IDS:?set the allowed Discord guild IDs}
       DISCORD_ALLOWED_CHANNEL_IDS: ${DISCORD_ALLOWED_CHANNEL_IDS:?set the allowed Discord channel IDs}
     secrets:
       - discord_token
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
 
 secrets:
   discord_token:
     file: ./secrets/discord_token
 ```
 
-The file must be readable by UID 10001 inside the container.
+```sh
+docker compose pull
+docker compose up -d
+docker compose logs --tail=80 discord_bot_worker1
+```
+
+The public `latest` alias was verified for Linux AMD64. Pin a checked image digest for reproducibility; do not assume there is a `main` alias or native ARM64 build.
+
+<details>
+<summary>Docker run without Compose</summary>
+
+With the same token file and Discord permissions:
+
+```sh
+docker run -d --name discord-autodelete --restart unless-stopped \
+  --read-only --tmpfs /tmp:size=16m,mode=1777 --cap-drop ALL \
+  --security-opt no-new-privileges:true \
+  --mount "type=bind,src=$PWD/secrets/discord_token,dst=/run/secrets/discord_token,readonly" \
+  -e DISCORD_TOKEN_FILE=/run/secrets/discord_token \
+  -e DISCORD_ALLOWED_GUILD_IDS=YOUR_SERVER_ID \
+  -e DISCORD_ALLOWED_CHANNEL_IDS=YOUR_CHANNEL_ID \
+  ghcr.io/arumes31/discord-autodelete:latest
+```
+
+</details>
+
+To build the source rather than use GHCR, clone this repository and use the tracked [local-build Compose file](docker-compose.yaml). It expects the `DISCORD_TOKEN` environment variable; do not run the local-build and registry copies concurrently for the same bot. If using the token environment variable, anyone with access to `docker inspect` can see it. Prefer the file-based examples above.
 
 ### Manually
 
